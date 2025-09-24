@@ -1,0 +1,192 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout_admin}">
+  <section class="row" layout:fragment="content">
+    <div class="col mt-3">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <h3 class="m-0">Category CRUD (AJAX)</h3>
+        <a class="btn btn-outline-secondary" th:href="@{/admin/ajax/products}">Go to Product AJAX</a>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-header">Create / Update Category</div>
+        <div class="card-body">
+          <form id="cateForm">
+            <input type="hidden" id="categoryId"/>
+            <div class="row g-3">
+              <div class="col-md-5">
+                <label class="form-label">Category Name</label>
+                <input type="text" id="categoryName" class="form-control" required />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Icon (optional)</label>
+                <input type="file" id="icon" class="form-control" accept="image/*" />
+              </div>
+              <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary" id="btnSave">Save</button>
+                <button type="button" class="btn btn-secondary" id="btnReset">Reset</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">List Categories</div>
+        <div class="card-body">
+          <div class="row mb-3">
+            <div class="col-md-6">
+              <input class="form-control" id="searchTxt" placeholder="Search by name..."/>
+            </div>
+            <div class="col-md-2">
+              <button class="btn btn-outline-primary" id="btnSearch">Search</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-striped align-middle" id="cateTable">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Icon</th>
+                  <th>Products</th>
+                  <th style="width:160px">Actions</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <script>
+    const apiBase = "/api/category";
+    const tblBody = () => document.querySelector('#cateTable tbody');
+    const toast = (msg, type='info') => {
+      const color = type==='success'?'#198754': type==='error'?'#dc3545':'#0d6efd';
+      console.log(msg);
+      const el = document.createElement('div');
+      el.textContent = msg;
+      el.style.cssText = `position:fixed;right:16px;bottom:16px;background:${color};color:#fff;padding:10px 14px;border-radius:6px;z-index:9999`;
+      document.body.appendChild(el); setTimeout(()=>el.remove(), 2200);
+    };
+
+    async function loadCategories(keyword) {
+      try {
+        // API getAll does not support search; fallback to client filter
+        const res = await fetch(apiBase);
+        const data = await res.json();
+        if (!data.status) throw new Error(data.message || 'Load failed');
+        let items = Array.isArray(data.body) ? data.body : [];
+        if (keyword && keyword.trim()) {
+          const kw = keyword.trim().toLowerCase();
+          items = items.filter(x => (x.categoryName||'').toLowerCase().includes(kw));
+        }
+        renderTable(items);
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    function renderTable(items) {
+      const body = tblBody();
+      body.innerHTML = '';
+      items.forEach(c => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${c.categoryId}</td>
+          <td>${c.categoryName||''}</td>
+          <td>${c.icon? `<img src="/uploads/${c.icon}" height="40"/>` : ''}</td>
+          <td>${c.products? c.products.length : 0}</td>
+          <td>
+            <button class="btn btn-sm btn-warning me-1" data-id="${c.categoryId}" data-action="edit">Edit</button>
+            <button class="btn btn-sm btn-danger" data-id="${c.categoryId}" data-action="del">Delete</button>
+          </td>`;
+        body.appendChild(tr);
+      });
+    }
+
+    async function getCategory(id) {
+      const form = new URLSearchParams();
+      form.append('id', id);
+      const res = await fetch(`${apiBase}/getCategory`, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: form});
+      return res.json();
+    }
+
+    async function addCategory(fd) {
+      const res = await fetch(`${apiBase}/addCategory`, { method:'POST', body: fd });
+      return res.json();
+    }
+    async function updateCategory(fd) {
+      const res = await fetch(`${apiBase}/updateCategory`, { method:'PUT', body: fd });
+      return res.json();
+    }
+    async function deleteCategory(id) {
+      const res = await fetch(`${apiBase}/deleteCategory?categoryId=${id}`, { method:'DELETE' });
+      return res.json();
+    }
+
+    document.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+      if (action === 'edit') {
+        const json = await getCategory(id);
+        if (json.status && json.body) {
+          document.querySelector('#categoryId').value = json.body.categoryId;
+          document.querySelector('#categoryName').value = json.body.categoryName || '';
+          document.querySelector('#icon').value = '';
+          window.scrollTo({top:0, behavior:'smooth'});
+        } else {
+          toast(json.message || 'Not found', 'error');
+        }
+      }
+      if (action === 'del') {
+        if (!confirm('Delete this category?')) return;
+        const json = await deleteCategory(id);
+        if (json.status) {
+          toast('Deleted', 'success');
+          // Clear filter and reload full list
+          const ip = document.querySelector('#searchTxt'); if (ip) ip.value = '';
+          loadCategories();
+        }
+        else toast(json.message || 'Delete failed', 'error');
+      }
+    });
+
+    document.querySelector('#btnSearch').addEventListener('click', () => {
+      loadCategories(document.querySelector('#searchTxt').value);
+    });
+
+    document.querySelector('#btnReset').addEventListener('click', () => {
+      document.querySelector('#cateForm').reset();
+      document.querySelector('#categoryId').value = '';
+    });
+
+    document.querySelector('#cateForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.querySelector('#categoryId').value;
+      const name = document.querySelector('#categoryName').value.trim();
+      if (!name) { toast('Name is required', 'error'); return; }
+      const fd = new FormData();
+      if (id) fd.append('categoryId', id);
+      fd.append('categoryName', name);
+      const f = document.querySelector('#icon');
+      if (f.files && f.files[0]) fd.append('icon', f.files[0]);
+      const json = id ? await updateCategory(fd) : await addCategory(fd);
+      if (json.status) {
+        toast(id? 'Updated' : 'Created', 'success');
+        document.querySelector('#cateForm').reset();
+        document.querySelector('#categoryId').value = '';
+        // Clear filter and reload full list
+        const ip = document.querySelector('#searchTxt'); if (ip) ip.value = '';
+        loadCategories();
+      } else {
+        toast(json.message || 'Action failed', 'error');
+      }
+    });
+
+    loadCategories();
+  </script>
+</html>

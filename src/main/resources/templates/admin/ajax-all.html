@@ -1,0 +1,443 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout_admin}">
+  <section class="row" layout:fragment="content">
+    <div class="col mt-3">
+      <h2 class="mb-3">Quản trị AJAX: Category & Product</h2>
+
+      <!-- Category Section -->
+      <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <strong>Category CRUD (AJAX)</strong>
+        </div>
+        <div class="card-body">
+          <form id="cateForm">
+            <input type="hidden" id="categoryId"/>
+            <div class="row g-3">
+              <div class="col-md-5">
+                <label class="form-label">Category Name</label>
+                <input type="text" id="categoryName" class="form-control" required />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Icon (optional)</label>
+                <input type="file" id="icon" class="form-control" accept="image/*" />
+              </div>
+              <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary" id="btnSaveCategory">Save</button>
+                <button type="button" class="btn btn-secondary" id="btnResetCategory">Reset</button>
+              </div>
+            </div>
+          </form>
+        </div>
+        <div class="card-body border-top">
+          <div class="row mb-3">
+            <div class="col-md-6">
+              <input class="form-control" id="cateSearchTxt" placeholder="Search by name..."/>
+            </div>
+            <div class="col-md-2">
+              <button class="btn btn-outline-primary" id="btnSearchCategory">Search</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-striped align-middle" id="cateTable">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Icon</th>
+                  <th>Products</th>
+                  <th style="width:160px">Actions</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Product Section -->
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <strong>Product CRUD (AJAX)</strong>
+        </div>
+        <div class="card-body">
+          <form id="productForm">
+            <input type="hidden" id="productId"/>
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label">Name</label>
+                <input type="text" id="productName" class="form-control" required />
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Quantity</label>
+                <input type="number" id="quantity" class="form-control" min="0" value="0" required />
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Unit Price</label>
+                <input type="number" id="unitPrice" class="form-control" min="0" step="0.01" value="0" required />
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Discount</label>
+                <input type="number" id="discount" class="form-control" min="0" step="0.01" value="0" required />
+              </div>
+              <div class="col-md-2">
+                <label class="form-label">Status</label>
+                <select id="status" class="form-select">
+                  <option value="1">Active</option>
+                  <option value="0">Inactive</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Category</label>
+                <select id="category" class="form-select" required></select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Image (optional)</label>
+                <input type="file" id="image" class="form-control" accept="image/*" />
+              </div>
+              <div class="col-12">
+                <label class="form-label">Description</label>
+                <textarea id="description" class="form-control" rows="3" required></textarea>
+              </div>
+              <div class="col-12 d-flex gap-2">
+                <button type="submit" class="btn btn-primary" id="btnSaveProduct">Save</button>
+                <button type="button" class="btn btn-secondary" id="btnResetProduct">Reset</button>
+              </div>
+            </div>
+          </form>
+        </div>
+        <div class="card-body border-top">
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <input class="form-control" id="productSearchTxt" placeholder="Search by name..."/>
+            </div>
+            <div class="col-md-2">
+              <button class="btn btn-outline-primary" id="btnSearchProduct">Search</button>
+            </div>
+            <div class="col-md-4 text-end">
+              <div id="pager" class="btn-group" role="group"></div>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-striped align-middle" id="productTable">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Image</th>
+                  <th>Price</th>
+                  <th>Qty</th>
+                  <th>Discount</th>
+                  <th>Status</th>
+                  <th>Category</th>
+                  <th style="width:170px">Actions</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Di chuyển script vào trong fragment content -->
+    <script>
+      // Shared helpers
+      const toast = (msg, type='info') => {
+        const color = type==='success'?'#198754': type==='error'?'#dc3545':'#0d6efd';
+        const el = document.createElement('div');
+        el.textContent = msg;
+        el.style.cssText = `position:fixed;right:16px;bottom:16px;background:${color};color:#fff;padding:10px 14px;border-radius:6px;z-index:9999`;
+        document.body.appendChild(el); setTimeout(()=>el.remove(), 2200);
+      };
+
+      // Global error toast for uncaught errors
+      window.addEventListener('error', (e) => toast(e?.error?.message || e.message || 'JS error', 'error'));
+      window.addEventListener('unhandledrejection', (e) => toast(e?.reason?.message || 'Unhandled promise rejection', 'error'));
+
+      // ================= CATEGORY =================
+      const apiCategory = "/api/category";
+      const cateTblBody = () => document.querySelector('#cateTable tbody');
+
+      async function loadCategories(keyword) {
+        try {
+          const res = await fetch(`${apiCategory}?_=${Date.now()}`);
+          const data = await res.json();
+          if (!data.status) throw new Error(data.message || 'Load failed');
+          let items = Array.isArray(data.body) ? data.body : [];
+          if (keyword && keyword.trim()) {
+            const kw = keyword.trim().toLowerCase();
+            items = items.filter(x => (x.categoryName||'').toLowerCase().includes(kw));
+          }
+          renderCateTable(items);
+        } catch (e) { toast(e.message, 'error'); }
+      }
+
+      function renderCateTable(items) {
+        const body = cateTblBody();
+        body.innerHTML = '';
+        items.forEach(c => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${c.categoryId}</td>
+            <td>${c.categoryName||''}</td>
+            <td>${c.icon? `<img src="/uploads/${c.icon}" height="40"/>` : ''}</td>
+            <td>${c.products? c.products.length : 0}</td>
+            <td>
+              <button class="btn btn-sm btn-warning me-1" data-id="${c.categoryId}" data-action="edit-cate">Edit</button>
+              <button class="btn btn-sm btn-danger" data-id="${c.categoryId}" data-action="del-cate">Delete</button>
+            </td>`;
+          body.appendChild(tr);
+        });
+      }
+
+      // Safe fetch helpers for Category
+      async function safeJson(res) {
+        try { return await res.json(); } catch(_) { return null; }
+      }
+      async function fetchJsonSafe(url, options) {
+        try {
+          const res = await fetch(url, options);
+          const json = await safeJson(res);
+          if (!res.ok) {
+            return { status: false, message: (json && json.message) || `HTTP ${res.status}`, body: null };
+          }
+          return json ?? { status: false, message: 'Invalid JSON response', body: null };
+        } catch (e) {
+          return { status: false, message: e.message || 'Network error', body: null };
+        }
+      }
+
+      async function getCategory(id) {
+        const form = new URLSearchParams();
+        form.append('id', id);
+        return fetchJsonSafe(`${apiCategory}/getCategory`, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: form});
+      }
+
+      async function addCategory(fd) {
+        return fetchJsonSafe(`${apiCategory}/addCategory`, { method:'POST', body: fd });
+      }
+      async function updateCategory(fd) {
+        return fetchJsonSafe(`${apiCategory}/updateCategory`, { method:'PUT', body: fd });
+      }
+      async function deleteCategory(id) {
+        return fetchJsonSafe(`${apiCategory}/deleteCategory?categoryId=${id}`, { method:'DELETE' });
+      }
+
+      // Category events
+      document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('button'); if (!btn) return;
+        const action = btn.dataset.action; const id = btn.dataset.id;
+        if (action === 'edit-cate') {
+          const json = await getCategory(id);
+          if (json.status && json.body) {
+            document.querySelector('#categoryId').value = json.body.categoryId;
+            document.querySelector('#categoryName').value = json.body.categoryName || '';
+            document.querySelector('#icon').value = '';
+            window.scrollTo({top:0, behavior:'smooth'});
+          } else { toast(json.message || 'Not found', 'error'); }
+        }
+        if (action === 'del-cate') {
+          if (!confirm('Delete this category?')) return;
+          const json = await deleteCategory(id);
+          if (json.status) {
+            toast('Deleted', 'success');
+            const ip = document.querySelector('#cateSearchTxt'); if (ip) ip.value = '';
+            loadCategories();
+            loadCategoriesToSelect();
+          }
+          else toast(json.message || 'Delete failed', 'error');
+        }
+      });
+
+      document.querySelector('#btnSearchCategory').addEventListener('click', () => {
+        loadCategories(document.querySelector('#cateSearchTxt').value);
+      });
+      document.querySelector('#btnResetCategory').addEventListener('click', () => {
+        document.querySelector('#cateForm').reset();
+        document.querySelector('#categoryId').value = '';
+      });
+      document.querySelector('#cateForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const id = document.querySelector('#categoryId').value;
+          const name = document.querySelector('#categoryName').value.trim();
+          if (!name) { toast('Name is required', 'error'); return; }
+          const fd = new FormData();
+          if (id) fd.append('categoryId', id);
+          fd.append('categoryName', name);
+          const f = document.querySelector('#icon'); if (f.files && f.files[0]) fd.append('icon', f.files[0]);
+          const json = id ? await updateCategory(fd) : await addCategory(fd);
+          if (json.status) {
+            toast(id ? 'Updated' : 'Created', 'success');
+            document.querySelector('#cateForm').reset();
+            document.querySelector('#categoryId').value = '';
+            const ip = document.querySelector('#cateSearchTxt'); if (ip) ip.value = '';
+            loadCategories();
+            loadCategoriesToSelect();
+          } else {
+            toast(json.message || 'Action failed', 'error');
+          }
+        } catch (err) {
+          toast(err.message || 'Unexpected error', 'error');
+        }
+      });
+
+      // ================= PRODUCT =================
+      const apiProducts = "/api/products";
+      let curPage = 0, pageSize = 10, curSort = 'productId,desc';
+
+      async function loadCategoriesToSelect() {
+        try {
+          const res = await fetch(apiCategory);
+          const json = await res.json();
+          const sel = document.querySelector('#category');
+          sel.innerHTML = '<option value="">-- Select --</option>';
+          if (json.status && Array.isArray(json.body)) {
+            json.body.forEach(c => {
+              const opt = document.createElement('option');
+              opt.value = c.categoryId; opt.textContent = c.categoryName;
+              sel.appendChild(opt);
+            });
+          }
+        } catch(e) { console.error(e); }
+      }
+
+      async function loadProducts() {
+        const keyword = document.querySelector('#productSearchTxt').value.trim();
+        const params = new URLSearchParams({ page: curPage, size: pageSize, sort: curSort });
+        if (keyword) params.append('name', keyword);
+        params.append('_', Date.now().toString()); // cache-buster
+        const res = await fetch(apiProducts + '?' + params.toString());
+        const json = await res.json();
+        if (!json.status) { toast(json.message || 'Load failed', 'error'); return; }
+        const payload = json.body || {};
+        renderProducts(payload.content || []);
+        renderPager(payload.page || 0, payload.totalPages || 0);
+      }
+
+      function renderProducts(items) {
+        const body = document.querySelector('#productTable tbody');
+        body.innerHTML = '';
+        items.forEach(p => {
+          const tr = document.createElement('tr');
+          const img = p.images ? `<img src="/uploads/${p.images}" height="40"/>` : '';
+          tr.innerHTML = `
+            <td>${p.productId}</td>
+            <td>${p.productName||''}</td>
+            <td>${img}</td>
+            <td>${p.unitPrice?.toLocaleString()||0}</td>
+            <td>${p.quantity||0}</td>
+            <td>${p.discount||0}</td>
+            <td>${p.status==1?'Active':'Inactive'}</td>
+            <td>${p.category? (p.category.categoryName||'') : ''}</td>
+            <td>
+              <button class="btn btn-sm btn-warning me-1" data-id="${p.productId}" data-action="edit-prod">Edit</button>
+              <button class="btn btn-sm btn-danger" data-id="${p.productId}" data-action="del-prod">Delete</button>
+            </td>`;
+          body.appendChild(tr);
+        });
+      }
+
+      function renderPager(page, totalPages) {
+        curPage = page;
+        const wrap = document.querySelector('#pager');
+        wrap.innerHTML = '';
+        const mk = (label, p, disabled=false, active=false) => {
+          const btn = document.createElement('button');
+          btn.className = 'btn btn-outline-secondary' + (active?' active':'');
+          btn.textContent = label; btn.disabled = disabled; btn.dataset.page = p;
+          return btn;
+        };
+        wrap.appendChild(mk('Prev', Math.max(0, page-1), page<=0));
+        for (let i=Math.max(0,page-2); i<Math.min(totalPages, page+3); i++) {
+          wrap.appendChild(mk(String(i+1), i, false, i===page));
+        }
+        wrap.appendChild(mk('Next', Math.min(totalPages-1, page+1), page>=totalPages-1));
+      }
+
+      document.querySelector('#pager').addEventListener('click', (e) => {
+        const btn = e.target.closest('button'); if (!btn) return;
+        const p = parseInt(btn.dataset.page, 10); if (isNaN(p)) return;
+        curPage = p; loadProducts();
+      });
+
+      document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('button'); if (!btn) return;
+        const action = btn.dataset.action; const id = btn.dataset.id;
+        if (action === 'edit-prod') {
+          try {
+            const json = await fetchJsonSafe(`${apiProducts}/${id}`, { method: 'GET' });
+            if (json.status && json.body) {
+              const p = json.body;
+              document.querySelector('#productId').value = p.productId;
+              document.querySelector('#productName').value = p.productName||'';
+              document.querySelector('#quantity').value = p.quantity||0;
+              document.querySelector('#unitPrice').value = p.unitPrice||0;
+              document.querySelector('#discount').value = p.discount||0;
+              document.querySelector('#status').value = p.status||0;
+              document.querySelector('#description').value = p.description||'';
+              document.querySelector('#image').value = '';
+              document.querySelector('#category').value = p.category? p.category.categoryId : '';
+              window.scrollTo({top:0, behavior:'smooth'});
+            } else { toast(json.message || 'Not found', 'error'); }
+          } catch (err) { toast(err.message || 'Load product error', 'error'); }
+        }
+        if (action === 'del-prod') {
+          try {
+            if (!confirm('Delete this product?')) return;
+            const json = await fetchJsonSafe(`${apiProducts}/${id}`, { method:'DELETE' });
+            if (json.status) { toast('Deleted', 'success'); loadProducts(); }
+            else toast(json.message || 'Delete failed', 'error');
+          } catch (err) { toast(err.message || 'Delete error', 'error'); }
+        }
+      });
+
+      document.querySelector('#btnSearchProduct').addEventListener('click', () => { curPage=0; loadProducts(); });
+
+      document.querySelector('#btnResetProduct').addEventListener('click', () => {
+        document.querySelector('#productForm').reset();
+        document.querySelector('#productId').value = '';
+      });
+
+      document.querySelector('#productForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const id = document.querySelector('#productId').value;
+          const name = document.querySelector('#productName').value.trim();
+          const qty = document.querySelector('#quantity').value;
+          const price = document.querySelector('#unitPrice').value;
+          const desc = document.querySelector('#description').value.trim();
+          const discount = document.querySelector('#discount').value;
+          const status = document.querySelector('#status').value;
+          const categoryId = document.querySelector('#category').value;
+          if (!name || !desc || !categoryId) { toast('Please fill required fields', 'error'); return; }
+          const fd = new FormData();
+          fd.append('productName', name);
+          fd.append('quantity', qty);
+          fd.append('unitPrice', price);
+          fd.append('description', desc);
+          fd.append('discount', discount);
+          fd.append('status', status);
+          fd.append('categoryId', categoryId);
+          const f = document.querySelector('#image'); if (f.files && f.files[0]) fd.append('image', f.files[0]);
+          const json = id
+            ? await fetchJsonSafe(`${apiProducts}/${id}`, { method:'PUT', body: fd })
+            : await fetchJsonSafe(apiProducts, { method:'POST', body: fd });
+          if (json.status) {
+            toast(id ? 'Updated' : 'Created', 'success');
+            document.querySelector('#productForm').reset();
+            document.querySelector('#productId').value = '';
+            loadProducts();
+          } else { toast(json.message || 'Action failed', 'error'); }
+        } catch (err) { toast(err.message || 'Save product error', 'error'); }
+      });
+
+      // Initial loads
+      loadCategories();
+      loadCategoriesToSelect();
+      loadProducts();
+    </script>
+  </section>
+</html>
